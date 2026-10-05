@@ -10,22 +10,19 @@ function verifyWhopSignature(
   webhookSecret: string
 ): boolean {
   try {
-    // Standard Webhooks secrets are commonly prefixed with "whsec_".
-    // The part after the prefix is base64-encoded key material.
-    const encodedSecret = webhookSecret.startsWith("whsec_")
-      ? webhookSecret.slice("whsec_".length)
-      : webhookSecret;
-
-    const key = Buffer.from(encodedSecret, "base64");
-    if (key.length === 0) return false;
+    // Whop's SDK base64-encodes the complete dashboard secret before
+    // passing it to its Standard Webhooks verifier. That means the HMAC
+    // key material is the complete raw secret string (for example ws_...),
+    // not a base64-decoded suffix.
+    const secret = webhookSecret.trim();
+    if (!secret) return false;
 
     const message = `${webhookId}.${timestamp}.${rawBody}`;
-    const expected = createHmac("sha256", key)
+    const expected = createHmac("sha256", Buffer.from(secret, "utf8"))
       .update(message, "utf8")
       .digest("base64");
 
-    // Standard Webhooks can send one or more signatures separated by spaces,
-    // each formatted as v1,<base64 signature>.
+    // Multiple v1 signatures may be present during key rotation.
     const candidates = signatureHeader
       .split(/\s+/)
       .map((part) => part.trim())
@@ -70,7 +67,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Read the body exactly once and do not parse it before verification.
     const rawBody = await request.text();
     if (!rawBody) {
       return Response.json({ error: "Empty request body" }, { status: 400 });
@@ -116,10 +112,7 @@ export async function POST(request: Request) {
       id: typeof event.id === "string" ? event.id : webhookId,
     });
 
-    return Response.json(
-      { success: true, received: true },
-      { status: 200 }
-    );
+    return Response.json({ success: true, received: true }, { status: 200 });
   } catch (error) {
     console.error("Whop webhook: unexpected error", {
       error: error instanceof Error ? error.message : String(error),
