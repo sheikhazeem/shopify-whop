@@ -1,20 +1,50 @@
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 
 /**
- * Verify Whop webhook signature using HMAC-SHA256.
- * Whop sends X-Whop-Signature header containing the HMAC-SHA256 digest of the raw body.
+ * Verify Whop webhook signature using Standard Webhooks v1 specification.
+ * Whop sends these headers:
+ * - webhook-id: unique event identifier
+ * - webhook-timestamp: Unix timestamp
+ * - webhook-signature: v1,<base64-encoded-hmac-sha256>
+ *
+ * The signature is computed over: "{webhook-id}.{webhook-timestamp}.{raw-body}"
+ * using HMAC-SHA256 with the base64-decoded webhook secret.
  */
 function verifyWhopSignature(
-  rawBody: string,
+  webhookId: string,
+  timestamp: string,
   signature: string,
+  rawBody: string,
   secret: string
 ): boolean {
-  const hmac = createHmac("sha256", secret);
-  hmac.update(rawBody);
-  const computed = hmac.digest("hex");
-  
-  // Constant-time comparison to prevent timing attacks
-  return computed === signature;
+  try {
+    // Construct the message to verify: "id.timestamp.body"
+    const message = `${webhookId}.${timestamp}.${rawBody}`;
+
+    // Decode the base64 secret
+    const secretBuffer = Buffer.from(secret, "base64");
+
+    // Compute HMAC-SHA256
+    const hmac = createHmac("sha256", secretBuffer);
+    hmac.update(message);
+    const computed = hmac.digest("base64");
+
+    // Extract the signature value from the header (format: "v1,<signature>")
+    const signatureParts = signature.split(",");
+    if (signatureParts.length !== 2 || signatureParts[0] !== "v1") {
+      return false;
+    }
+    const provided = signatureParts[1];
+
+    // Constant-time comparison to prevent timing attacks
+    return timingSafeEqual(
+      Buffer.from(computed),
+      Buffer.from(provided)
+    );
+  } catch (err) {
+    // If anything fails (e.g., base64 decode), return false
+    return false;
+  }
 }
 
 export async function GET() {
@@ -28,7 +58,7 @@ export async function POST(request: Request) {
   try {
     // Read raw body as string for signature verification
     const rawBody = await request.text();
-    
+
     if (!rawBody) {
       return Response.json(
         { error: "Empty request body" },
@@ -36,20 +66,26 @@ export async function POST(request: Request) {
       );
     }
 
-    // Extract signature from X-Whop-Signature header
-    const signature = request.headers.get("x-whop-signature");
-    
-    if (!signature) {
-      console.warn("Whop webhook: Missing X-Whop-Signature header");
+    // Extract Standard Webhooks headers
+    const webhookId = request.headers.get("webhook-id");
+    const webhookTimestamp = request.headers.get("webhook-timestamp");
+    const webhookSignature = request.headers.get("webhook-signature");
+
+    if (!webhookId || !webhookTimestamp || !webhookSignature) {
+      console.warn("Whop webhook: Missing Standard Webhooks headers", {
+        webhookId: !!webhookId,
+        webhookTimestamp: !!webhookTimestamp,
+        webhookSignature: !!webhookSignature,
+      });
       return Response.json(
-        { error: "Missing webhook signature" },
+        { error: "Missing webhook headers" },
         { status: 401 }
       );
     }
 
-    // Get webhook secret from environment
+    // Get webhook secret from environment (must be base64-encoded)
     const webhookSecret = process.env.WHOP_WEBHOOK_SECRET;
-    
+
     if (!webhookSecret) {
       console.error("Whop webhook: WHOP_WEBHOOK_SECRET not configured");
       return Response.json(
@@ -58,11 +94,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify the signature
-    const isValid = verifyWhopSignature(rawBody, signature, webhookSecret);
-    
+    // Verify the signature using Standard Webhooks v1
+    const isValid = verifyWhopSignature(
+      webhookId,
+      webhookTimestamp,
+      webhookSignature,
+      rawBody,
+      webhookSecret
+    );
+
     if (!isValid) {
-      console.warn("Whop webhook: Invalid signature");
+      console.warn("Whop webhook: Invalid signature", { webhookId });
       return Response.json(
         { error: "Invalid webhook signature" },
         { status: 401 }
@@ -84,19 +126,20 @@ export async function POST(request: Request) {
     }
 
     // Log event type and ID for debugging (avoid logging sensitive customer/payment details)
-    const eventType = payload.type;
-    const eventId = payload.id;
+    const eventType = typeof payload.type === "string" ? payload.type : "unknown";
+    const eventId = typeof payload.id === "string" ? payload.id : "unknown";
+
     console.log("Whop webhook verified", {
       type: eventType,
       id: eventId,
       timestamp: new Date().toISOString(),
     });
 
-    // TODO: Process the webhook event
+    // TODO: Process the webhook event idempotently
     // For now, just acknowledge receipt of the valid webhook.
-    // Later, this is where we:
-    // 1. Store the event with an idempotency key (to prevent duplicate processing)
-    // 2. Check if we've already processed this event ID
+    // Later:
+    // 1. Store the event with webhook ID for deduplication
+    // 2. Check if this event ID has already been processed
     // 3. Route payment.succeeded events to order reconciliation logic
     // 4. Persist the event state for audit/retry purposes
 
