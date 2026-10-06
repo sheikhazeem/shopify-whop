@@ -13,8 +13,8 @@ CREATE TABLE IF NOT EXISTS public.facejamas_upload_receipts (
 CREATE INDEX IF NOT EXISTS facejamas_upload_receipts_attempt ON public.facejamas_upload_receipts(attempt_id) WHERE attempt_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS facejamas_upload_receipts_order ON public.facejamas_upload_receipts(order_id) WHERE order_id IS NOT NULL;
 ALTER TABLE public.facejamas_upload_receipts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.facejamas_upload_receipts FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.facejamas_upload_receipts TO service_role;
+REVOKE ALL ON public.facejamas_upload_receipts FROM PUBLIC;
+
 
 CREATE TABLE IF NOT EXISTS public.facejamas_asset_access (
   token_hash text PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
@@ -24,8 +24,8 @@ CREATE TABLE IF NOT EXISTS public.facejamas_asset_access (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.facejamas_asset_access ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.facejamas_asset_access FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.facejamas_asset_access TO service_role;
+REVOKE ALL ON public.facejamas_asset_access FROM PUBLIC;
+
 
 CREATE TABLE IF NOT EXISTS public.facejamas_upload_events (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -34,6 +34,6 @@ CREATE TABLE IF NOT EXISTS public.facejamas_upload_events (
 );
 CREATE INDEX IF NOT EXISTS facejamas_upload_events_client_created ON public.facejamas_upload_events(client_hash, created_at DESC);
 ALTER TABLE public.facejamas_upload_events ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.facejamas_upload_events FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, DELETE ON public.facejamas_upload_events TO service_role;
-GRANT USAGE, SELECT ON SEQUENCE public.facejamas_upload_events_id_seq TO service_role;
+REVOKE ALL ON public.facejamas_upload_events FROM PUBLIC;
+
+
