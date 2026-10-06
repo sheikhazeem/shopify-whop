@@ -50,8 +50,8 @@ CREATE INDEX IF NOT EXISTS personalization_access_sessions_expiry
 ALTER TABLE limitless.personalization_upload_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE limitless.personalizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE limitless.personalization_access_sessions ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON limitless.personalization_upload_sessions, limitless.personalizations, limitless.personalization_access_sessions FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA limitless FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON limitless.personalization_upload_sessions, limitless.personalizations, limitless.personalization_access_sessions FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA limitless FROM PUBLIC;
 
 INSERT INTO limitless.metadata (key, value)
 VALUES ('personalization_schema_version', '1')
