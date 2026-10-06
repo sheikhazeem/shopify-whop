@@ -21,8 +21,8 @@ CREATE INDEX IF NOT EXISTS webhook_events_brand_sequence
 
 ALTER TABLE limitless.payment_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE limitless.webhook_events ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON limitless.payment_attempts, limitless.webhook_events FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA limitless FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON limitless.payment_attempts, limitless.webhook_events FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA limitless FROM PUBLIC;
 
 INSERT INTO limitless.metadata (key, value) VALUES ('schema_version', '2')
 ON CONFLICT (key) DO UPDATE SET value = excluded.value;
