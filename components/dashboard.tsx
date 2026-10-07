@@ -1567,25 +1567,57 @@ function TestCatalog({
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("29.00");
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
+  const shopifyVerified = brand.shopify.status === "verified";
   return (
     <>
       <div className="panel test-catalog">
         <div>
-          <h3>Make a test order your own.</h3>
+          <h3>{shopifyVerified ? "Shopify product catalog" : "Make a test order your own."}</h3>
           <p>
-            {brand.products.length} products available in this brand’s catalog.
-            Add a test product without connecting a store.
+            {brand.products.length} products available in this brand’s catalog.{" "}
+            {shopifyVerified
+              ? "Import the latest products and variants from your verified Shopify store."
+              : "Add a test product without connecting a store."}
           </p>
+          {error && (
+            <div className="inline-error" role="alert">
+              {error}
+            </div>
+          )}
         </div>
-        <button
-          type="button"
-          className="button secondary"
-          onClick={() => setOpen(true)}
-        >
-          <Plus size={14} />
-          Add test product
-        </button>
+        {shopifyVerified ? (
+          <button
+            type="button"
+            className="button secondary"
+            disabled={syncing}
+            onClick={async () => {
+              setSyncing(true);
+              setError("");
+              try {
+                await api(`/api/brands/${brand.id}/products/sync`, "POST", {});
+                await onSaved("Shopify products and variants imported successfully.");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not import Shopify products.");
+              } finally {
+                setSyncing(false);
+              }
+            }}
+          >
+            {syncing ? <LoaderCircle size={14} className="spin" /> : <Package size={14} />}
+            {syncing ? "Importing…" : brand.products.length ? "Sync Shopify products" : "Import from Shopify"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => setOpen(true)}
+          >
+            <Plus size={14} />
+            Add test product
+          </button>
+        )}
       </div>
       {open && (
         <ModalFrame
