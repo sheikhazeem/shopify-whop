@@ -1,0 +1,21 @@
+<div
+  id="limitless-checkout-config"
+  hidden
+  data-endpoint="{{ block.settings.endpoint | escape }}"
+></div>
+
+{% schema %}
+{
+  "name": "Limitless Checkout",
+  "target": "body",
+  "javascript": "limitless-checkout.js",
+  "settings": [
+    {
+      "type": "url",
+      "id": "endpoint",
+      "label": "Cart handoff endpoint",
+      "default": "https://daily-cart-whop.vercel.app/api/checkout/daily-cart/cart"
+    }
+  ]
+}
+{% endschema %}
