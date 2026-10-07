@@ -7,6 +7,7 @@ import { PaymentAttempts } from "./payment-attempts";
 import { sameShopifyCredentials, type ShopifyCredentials } from "./providers";
 import { decrypt, encrypt, HttpError } from "./security";
 import { startPayment } from "./payment-service";
+import type { WhopCredentials } from "./providers";
 
 const RECEIPT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const receiptPayload = z.object({
@@ -32,6 +33,14 @@ type CustomerCheckoutInput = z.infer<typeof customerCheckoutInput>;
 
 export function publicPaymentEnabled() {
   return process.env.PUBLIC_PAYMENT_ENABLED === "true" && process.env.PAYMENT_ACCEPTANCE_ENABLED === "true";
+}
+
+async function controlledPaymentEligible(db: Store, brand: Awaited<ReturnType<Store["brand"]>>) {
+  if (!publicPaymentEnabled() || brand.shopify.status !== "verified" || brand.whop.status !== "verified") return false;
+  try {
+    const whop = await db.credential<WhopCredentials>(brand.id, "whop");
+    return brand.whop.account === whop.companyId && Boolean(whop.webhookSecret);
+  } catch { return false; }
 }
 
 function receiptContext(brandId: string) {
@@ -76,7 +85,7 @@ export async function quoteCustomerCheckout(db: Store, slug: string, raw: unknow
   if (!sameShopifyCredentials(shopify, currentShopify) || JSON.stringify(currentBrand) !== JSON.stringify(brand)) throw new HttpError(409, "Store settings changed during checkout. Review the total again.");
   return {
     ...quote,
-    paymentEnabled: publicPaymentEnabled() && brand.status === "live" && brand.mode === "live" && brand.whop.status === "verified",
+    paymentEnabled: await controlledPaymentEligible(db, brand),
   };
 }
 
@@ -84,7 +93,7 @@ export async function startCustomerCheckoutPayment(db: Store, slug: string, raw:
   if (!publicPaymentEnabled()) throw new HttpError(409, "Customer payments are not enabled yet.");
   const input = customerPaymentStartInput.parse(raw);
   const { brand, cart } = await loadCustomerContext(db, slug, input);
-  if (brand.status !== "live" || brand.mode !== "live") throw new HttpError(409, "This checkout is not published for live payment yet.");
+  if (!(await controlledPaymentEligible(db, brand))) throw new HttpError(409, "This checkout is not ready for controlled payment acceptance.");
   const receipt = createCustomerReceipt(brand, key);
   const returnUrl = new URL(`/checkout/${encodeURIComponent(brand.slug)}`, origin);
   returnUrl.searchParams.set("receipt", receipt);
