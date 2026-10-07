@@ -7,7 +7,6 @@ import type { Brand } from "@/lib/types";
 import "../../checkout.css";
 import "../white-label.css";
 
-const CHECKOUT_RUNTIME = "https://ifwljlzrhfmviwhsjhpp.supabase.co/functions/v1/limitless-checkout-runtime";
 const checkoutTitles: Record<string, string> = {
   chefings: "CHEFINGS · Secure checkout",
   cozyinfants: "Cozy Infants · Secure checkout",
@@ -17,10 +16,16 @@ const checkoutTitles: Record<string, string> = {
 type CheckoutView = { brand: Brand; items?: HandoffCartItem[]; expiresAt?: number };
 
 async function checkoutView(slug: string, cartToken?: string): Promise<CheckoutView> {
-  const response = await fetch(CHECKOUT_RUNTIME, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "view", slug, ...(cartToken ? { cartToken } : {}) }),
+  const { headers } = await import("next/headers");
+  const incoming = await headers();
+  const host = incoming.get("host");
+  const proto = incoming.get("x-forwarded-proto") || "https";
+  if (!host) throw new Error("Checkout host unavailable");
+  const url = new URL(`/api/checkout/${encodeURIComponent(slug)}/cart`, `${proto}://${host}`);
+  if (cartToken) url.searchParams.set("cart", cartToken);
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { cookie: incoming.get("cookie") || "" },
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
