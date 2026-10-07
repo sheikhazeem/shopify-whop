@@ -1,7 +1,7 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-import { customerCheckout } from "@/lib/server/api";
+import { publicCheckoutHandler } from "@/lib/server/api";
 import { signedProviderRoute } from "@/lib/server/http";
 
 const corsHeaders = {
@@ -11,7 +11,7 @@ const corsHeaders = {
   "Access-Control-Max-Age": "86400",
 };
 
-const publicCheckout = signedProviderRoute(customerCheckout);
+const publicCheckout = signedProviderRoute(publicCheckoutHandler);
 
 async function withCors(request: Request) {
   const response = await publicCheckout(request);
