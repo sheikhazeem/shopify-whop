@@ -10,8 +10,19 @@
 
   const isCheckoutControl = (element) => {
     if (!(element instanceof Element)) return false;
-    const control = element.closest('button[name="checkout"], input[name="checkout"], a[href="/checkout"], a[href$="/checkout"]');
-    return Boolean(control);
+    const control = element.closest([
+      'button[name="checkout"]',
+      'input[name="checkout"]',
+      'a[href="/checkout"]',
+      'a[href$="/checkout"]',
+      '[data-testid="checkout-button"]',
+      '[data-checkout-button]',
+      'button[type="submit"][form*="cart"]'
+    ].join(","));
+    if (control) return true;
+    const button = element.closest("button, a, input[type=submit]");
+    const label = (button?.textContent || button?.getAttribute("value") || button?.getAttribute("aria-label") || "").trim().toLowerCase();
+    return label === "checkout" || label === "check out";
   };
 
   const isCheckoutSubmit = (event) => {
@@ -69,6 +80,17 @@
 
   document.addEventListener(
     "click",
+    (event) => {
+      if (!isCheckoutControl(event.target)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void handoff();
+    },
+    true,
+  );
+
+  document.addEventListener(
+    "pointerdown",
     (event) => {
       if (!isCheckoutControl(event.target)) return;
       event.preventDefault();
