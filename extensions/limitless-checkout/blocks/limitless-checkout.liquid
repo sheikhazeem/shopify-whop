@@ -1,7 +1,7 @@
 <div
   id="limitless-checkout-config"
   hidden
-  data-endpoint="{{ block.settings.endpoint | escape }}"
+  data-endpoint="{{ block.settings.endpoint | default: 'https://daily-cart-whop.vercel.app/api/checkout/daily-cart/cart' | escape }}"
 ></div>
 
 {% schema %}
