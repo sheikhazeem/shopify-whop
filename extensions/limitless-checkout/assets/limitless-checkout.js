@@ -1,0 +1,91 @@
+(() => {
+  const config = document.getElementById("limitless-checkout-config");
+  if (!config || window.__limitlessCheckoutInstalled) return;
+  window.__limitlessCheckoutInstalled = true;
+
+  const endpoint = config.dataset.endpoint;
+  if (!endpoint) return;
+
+  let redirecting = false;
+
+  const isCheckoutControl = (element) => {
+    if (!(element instanceof Element)) return false;
+    const control = element.closest('button[name="checkout"], input[name="checkout"], a[href="/checkout"], a[href$="/checkout"]');
+    return Boolean(control);
+  };
+
+  const isCheckoutSubmit = (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return false;
+    const submitter = event.submitter;
+    if (submitter instanceof HTMLElement && submitter.getAttribute("name") === "checkout") return true;
+    return form.action.includes("/cart") && Boolean(form.querySelector('[name="checkout"]'));
+  };
+
+  const handoff = async () => {
+    if (redirecting) return;
+    redirecting = true;
+
+    try {
+      const cartResponse = await fetch("/cart.js", {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!cartResponse.ok) throw new Error("Could not read the Shopify cart.");
+
+      const cart = await cartResponse.json();
+      const items = Array.isArray(cart.items)
+        ? cart.items.map((item) => ({
+            variantId: String(item.variant_id),
+            quantity: Number(item.quantity),
+          }))
+        : [];
+
+      if (!items.length) throw new Error("Your cart is empty.");
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        mode: "cors",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ items }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.checkoutUrl) {
+        throw new Error(result.error || "Limitless checkout is temporarily unavailable.");
+      }
+
+      window.location.assign(result.checkoutUrl);
+    } catch (error) {
+      redirecting = false;
+      const message = error instanceof Error ? error.message : "Limitless checkout is temporarily unavailable.";
+      window.alert(message + " Please try again.");
+    }
+  };
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!isCheckoutControl(event.target)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void handoff();
+    },
+    true,
+  );
+
+  document.addEventListener(
+    "submit",
+    (event) => {
+      if (!isCheckoutSubmit(event)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void handoff();
+    },
+    true,
+  );
+})();
