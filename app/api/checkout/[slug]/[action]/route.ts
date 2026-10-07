@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { customerCheckout } from "@/lib/server/api";
+import { signedProviderRoute } from "@/lib/server/http";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,8 +11,10 @@ const corsHeaders = {
   "Access-Control-Max-Age": "86400",
 };
 
+const publicCheckout = signedProviderRoute(customerCheckout);
+
 async function withCors(request: Request) {
-  const response = await customerCheckout(request);
+  const response = await publicCheckout(request);
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(corsHeaders)) headers.set(key, value);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
