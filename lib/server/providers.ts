@@ -169,7 +169,7 @@ const variantSchema = z.object({
 });
 
 export async function syncShopify(credentials: ShopifyCredentials): Promise<Product[]> {
-  await verifyShopify(credentials, [], "USD");
+  await verifyShopify(credentials);
   const products: Product[] = []; let cursor: string | null = null;
   for (let page = 0; page < 20; page++) {
     const data = await shopifyGraphql(credentials, `query Catalog($after: String) { productVariants(first: 100, after: $after, query: "product_status:active") { nodes { id title price compareAtPrice inventoryQuantity inventoryPolicy inventoryItem { tracked } image { url } product { title description status featuredImage { url } } } pageInfo { hasNextPage endCursor } } }`, { after: cursor });
@@ -177,7 +177,7 @@ export async function syncShopify(credentials: ShopifyCredentials): Promise<Prod
     if (!parsed.success) throw new HttpError(502, "Shopify returned an unsupported catalog response.");
     for (const variant of parsed.data.productVariants.nodes) {
       const price = Number(variant.price); const compare = variant.compareAtPrice === null ? undefined : Number(variant.compareAtPrice);
-      if (!Number.isFinite(price) || price < 0 || price > 100000 || Math.abs(price * 100 - Math.round(price * 100)) > 0.00001) throw new HttpError(422, "A product price is outside the supported USD range.");
+      if (!Number.isFinite(price) || price < 0 || price > 100000 || Math.abs(price * 100 - Math.round(price * 100)) > 0.00001) throw new HttpError(422, "A product price is outside the supported catalog range.");
       const image = variant.image?.url ?? variant.product.featuredImage?.url;
       products.push({ id: variant.id, variantId: variant.id, title: `${variant.product.title}${variant.title === "Default Title" ? "" : ` · ${variant.title}`}`, description: variant.product.description.slice(0, 1000), price, ...(compare !== undefined && Number.isFinite(compare) && compare > price ? { compareAtPrice: compare } : {}), ...(image?.startsWith("https://cdn.shopify.com/") ? { image } : {}), available: variant.product.status === "ACTIVE" && (!variant.inventoryItem.tracked || variant.inventoryPolicy === "CONTINUE" || (variant.inventoryQuantity ?? 0) > 0) });
     }
