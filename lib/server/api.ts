@@ -231,4 +231,6 @@ export async function handleApi(request: Request): Promise<Response> {
   throw new HttpError(404, "API endpoint not found.");
 }
 
-const handler = route(handleApi);\nexport { handleApi as publicCheckoutHandler };\nexport { handler as state, handler as addBrand, handler as editBrand, handler as connect, handler as syncProducts, handler as publish, handler as paymentQuote, handler as checkoutGet, handler as checkoutPost, handler as customerCheckout, handler as authStatus, handler as csrf, handler as login, handler as logout };
+const handler = route(handleApi);
+export { handleApi as publicCheckoutHandler };
+export { handler as state, handler as addBrand, handler as editBrand, handler as connect, handler as syncProducts, handler as publish, handler as paymentQuote, handler as checkoutGet, handler as checkoutPost, handler as customerCheckout, handler as authStatus, handler as csrf, handler as login, handler as logout };
