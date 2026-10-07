@@ -78,6 +78,44 @@
     }
   };
 
+  const checkoutSelector = [
+    'button[name="checkout"]',
+    'input[name="checkout"]',
+    'a[href="/checkout"]',
+    'a[href$="/checkout"]',
+    '[data-testid="checkout-button"]',
+    '[data-checkout-button]',
+    'button[type="submit"][form*="cart"]'
+  ].join(",");
+
+  const bindCheckoutControls = (root = document) => {
+    const controls = root.querySelectorAll ? root.querySelectorAll(checkoutSelector) : [];
+    controls.forEach((control) => {
+      if (!(control instanceof HTMLElement) || control.dataset.limitlessBound === "true") return;
+      control.dataset.limitlessBound = "true";
+      if (control instanceof HTMLAnchorElement) control.removeAttribute("href");
+      if (control instanceof HTMLButtonElement) control.type = "button";
+      control.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void handoff();
+      }, true);
+    });
+  };
+
+  bindCheckoutControls();
+  const observer = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (node instanceof Element) {
+          if (node.matches(checkoutSelector)) bindCheckoutControls(node.parentElement || document);
+          else bindCheckoutControls(node);
+        }
+      }
+    }
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
   document.addEventListener(
     "click",
     (event) => {
