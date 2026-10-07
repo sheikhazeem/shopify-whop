@@ -13,6 +13,7 @@ import { startPayment, reconcilePayment, whopPaymentReference } from "./payment-
 import { enqueuePayment } from "./payment-jobs";
 import { workerSignature } from "./worker-auth";
 import { customerPaymentStatus, publicPaymentEnabled, quoteCustomerCheckout, startCustomerCheckoutPayment } from "./customer-checkout";
+import { createCartSession, publicCartBrand, readCartSession } from "./cart-session";
 import { activateLiveCheckout, launchReadiness, recordLaunchAcceptance } from "./launch-activation";
 import { z } from "zod";
 
@@ -90,6 +91,26 @@ export async function handleApi(request: Request): Promise<Response> {
   if (path === "/api/brands" && method === "POST") {
     requireAdmin(request); rateLimit("brand-create", 60, 60000);
     return json(await (await store()).createBrand(await body(request)), 201);
+  }
+
+  const cartHandoff = path.match(/^\/api\/checkout\/([a-z0-9-]+)\/cart$/);
+  if (cartHandoff) {
+    const slug = cartHandoff[1];
+    const db = await store();
+    const brand = await db.brand(slug, true);
+    if (brand.shopify.status !== "verified") throw new HttpError(409, "This store is not connected to Shopify.");
+    if (method === "POST") {
+      rateLimit("customer-cart-handoff", 120, 60000);
+      const cart = createCartSession(brand, await body(request));
+      return json({ cartToken: cart.token, expiresAt: cart.expiresAt, checkoutUrl: `${site.origin}/checkout/${encodeURIComponent(slug)}?cart=${encodeURIComponent(cart.token)}` }, 201);
+    }
+    if (method === "GET") {
+      rateLimit("customer-cart-view", 240, 60000);
+      const token = url.searchParams.get("cart") ?? "";
+      const cart = readCartSession(brand, token);
+      return json({ brand: publicCartBrand(brand), items: cart.items, expiresAt: cart.expiresAt });
+    }
+    throw new HttpError(405, "Method not allowed.");
   }
 
   const customerCheckout = path.match(/^\/api\/checkout\/([a-z0-9-]+)\/(quote|payment-start|status)$/);
