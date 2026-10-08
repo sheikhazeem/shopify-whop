@@ -3,7 +3,7 @@ import type { Brand } from "../types";
 import { PERSONALIZATION_PROOF_PATTERN, PERSONALIZATION_REF_PATTERN } from "./personalization";
 import { decrypt, encrypt, HttpError } from "./security";
 
-const CART_TTL_MS = 30 * 60 * 1000;
+const CART_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_TOKEN_LENGTH = 16_000;
 
 export const storefrontCartInput = z.object({
