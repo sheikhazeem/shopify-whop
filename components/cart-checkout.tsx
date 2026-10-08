@@ -97,6 +97,7 @@ export function CartCheckoutPage({ brand, initialItems, cartToken }: { brand: Br
   const [priority, setPriority] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [preparingPayment, setPreparingPayment] = useState(false);
+  const [paymentStartFailed, setPaymentStartFailed] = useState(false);
   const [error, setError] = useState("");
   const [quote, setQuote] = useState<AuthoritativeQuote | null>(null);
   const [quotedRequest, setQuotedRequest] = useState<CheckoutRequest | null>(null);
@@ -122,6 +123,7 @@ export function CartCheckoutPage({ brand, initialItems, cartToken }: { brand: Br
     setQuotedRequest(null);
     setPaymentSession(null);
     setPreparingPayment(false);
+    setPaymentStartFailed(false);
     setError("");
     setFormRevision(value => value + 1);
     paymentSubmission.current = null;
@@ -166,6 +168,7 @@ export function CartCheckoutPage({ brand, initialItems, cartToken }: { brand: Br
     const body = JSON.stringify({ ...quotedRequest, confirmedTotalCents: reviewedTotalCents });
     if (paymentSubmission.current?.body !== body) paymentSubmission.current = { body, key: crypto.randomUUID() };
     setPreparingPayment(true);
+    setPaymentStartFailed(false);
     setError("");
     try {
       const response = await fetch(`/api/checkout/${encodeURIComponent(brand.slug)}/payment-start`, {
@@ -195,6 +198,7 @@ export function CartCheckoutPage({ brand, initialItems, cartToken }: { brand: Br
     } catch (cause) {
       if (sequence !== paymentSequence.current) return;
       setPaymentSession(null);
+      setPaymentStartFailed(true);
       setError(cause instanceof Error ? cause.message : "Secure payment could not be prepared.");
     } finally {
       if (sequence === paymentSequence.current) setPreparingPayment(false);
@@ -202,10 +206,10 @@ export function CartCheckoutPage({ brand, initialItems, cartToken }: { brand: Br
   }
 
   useEffect(() => {
-    if (!quote?.paymentEnabled || !quotedRequest || paymentSession || preparingPayment) return;
+    if (!quote?.paymentEnabled || !quotedRequest || paymentSession || preparingPayment || paymentStartFailed) return;
     const timer = window.setTimeout(() => { void prepareEmbeddedPayment(); }, 250);
     return () => window.clearTimeout(timer);
-  }, [quote, quotedRequest, paymentSession, preparingPayment]);
+  }, [quote, quotedRequest, paymentSession, preparingPayment, paymentStartFailed]);
 
   useEffect(() => {
     if (!paymentSession) return;
@@ -241,7 +245,7 @@ export function CartCheckoutPage({ brand, initialItems, cartToken }: { brand: Br
           {quoting && <div className="co-payment-panel"><div className="co-payment-heading"><span>Updating exact total…</span></div></div>}
           {quote && !quoting && <div className="co-payment-panel"><div className="co-payment-heading"><span><CheckCircle2 size={18} /> Total confirmed</span></div></div>}
           {preparingPayment && <div className="co-payment-panel"><div className="co-payment-heading"><span><LockKeyhole size={18} /> Preparing secure payment…</span></div></div>}
-          {error && <div className="co-error" role="alert">{error}</div>}
+          {error && <div className="co-error" role="alert">{error}{paymentStartFailed && <button type="button" onClick={() => { setPaymentStartFailed(false); setError(""); }}>Retry secure payment</button>}</div>}
           {paymentSession && quotedRequest && shipping && <div className="co-payment-panel"><div className="co-payment-heading"><span><LockKeyhole size={18} /> Payment</span></div><div
             key={`${paymentSession.sessionId}:${paymentSession.returnUrl}`}
             data-whop-checkout-plan-id={paymentSession.planId}
